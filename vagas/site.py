@@ -73,7 +73,8 @@ def normalizar(item: dict, src: dict, agora: str) -> dict:
         "id": sha1(src["id"], item["source_item_id"])[:12],
         "titulo": (item.get("title") or "").strip(),
         "empresa": item.get("company"),
-        "local": local_amigavel(item.get("location_text"), src),
+        # "manter_local": a fonte exige mostrar o local como ela manda (termos do Get on Board)
+        "local": (item.get("location_text") or "Remote") if src.get("manter_local") else local_amigavel(item.get("location_text"), src),
         "valor": formatar_valor(comp),
         "fonte": src["name"],
         "url": item.get("source_url"),
@@ -114,6 +115,7 @@ def gerar(anterior: dict | None = None, *, force: bool = False, saida: Path | No
             estado[src["id"]] = {**(estado.get(src["id"]) or {}), "ok": False, "erro": str(e)[:200], "tentativa": agora}
             continue
         novas = descartadas = 0
+        no_ar = set()  # ids das vagas que a fonte ainda publica (para "remover_sumidas")
         for item in items:
             if not item.get("source_item_id"):
                 continue
@@ -122,6 +124,7 @@ def gerar(anterior: dict | None = None, *, force: bool = False, saida: Path | No
                 descartadas += 1
                 continue
             v = normalizar(item, src, agora)
+            no_ar.add(v["id"])
             if v["id"] in vagas or (v["url_canonica"] and v["url_canonica"] in por_url) or v["fp"] in por_fp:
                 continue  # já existe (ou é a mesma vaga em outra fonte)
             vagas[v["id"]] = v
@@ -129,7 +132,13 @@ def gerar(anterior: dict | None = None, *, force: bool = False, saida: Path | No
                 por_url[v["url_canonica"]] = v["id"]
             por_fp[v["fp"]] = v["id"]
             novas += 1
-        estado[src["id"]] = {"ultima": agora, "ok": True, "vistas": len(items), "novas": novas, "descartadas": descartadas}
+        removidas = 0
+        if src.get("remover_sumidas"):  # a fonte exige tirar do site o que ela não publica mais
+            for vid in [k for k, x in vagas.items() if x.get("fonte") == src["name"] and k not in no_ar]:
+                del vagas[vid]
+                removidas += 1
+        estado[src["id"]] = {"ultima": agora, "ok": True, "vistas": len(items), "novas": novas, "descartadas": descartadas,
+                             **({"removidas": removidas} if src.get("remover_sumidas") else {})}
         log.info("%-14s vistas=%-4s novas=%-4s descartadas=%s", src["id"], len(items), novas, descartadas)
         time.sleep(1)
 

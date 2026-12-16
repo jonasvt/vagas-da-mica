@@ -9,9 +9,16 @@ Coletores não decidem relevância nem duplicatas — isso é do pipeline.
 """
 from __future__ import annotations
 
-from . import boards, brasil, email_alertas, reddit_rss
+from . import ats, boards, brasil, email_alertas, reddit_rss
 
 COLLECTORS = {
+    "workwithindies_rss": boards.workwithindies_rss,
+    "remotegamejobs_rss": boards.remotegamejobs_rss,
+    "getonboard_api": boards.getonboard,
+    "greenhouse_boards": ats.greenhouse,
+    "lever_boards": ats.lever,
+    "ashby_boards": ats.ashby,
+    "teamtailor_rss": ats.teamtailor,
     "email_alertas": email_alertas.email_alertas,
     "github_issues": brasil.github_issues,
     "gupy_api": brasil.gupy,
